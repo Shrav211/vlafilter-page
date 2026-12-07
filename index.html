@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the Filter's World Is Wrong</title>
+<meta name="description" content="Safety filters for vision-language-action policies under wrong, missing, misperceived and late obstacle state: a paired SafeLIBERO study with videos of every failure mode.">
+<meta property="og:title" content="When the Filter's World Is Wrong: Safety Filters for VLA Policies under Imperfect State">
+<meta property="og:description" content="What breaks runtime safety filters for VLA policies, and why: real perception, late views of moving obstacles, and filters that stay safe but stop.">
+<meta property="og:image" content="static/videos/sp0_ep4_f4_p2.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/css/site.css?v=2">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="venue">Course project · The University of Texas at Dallas · 2026</p>
+    <h1>When the Filter's World Is Wrong</h1>
+    <p class="subtitle">Imperfect State, Late Observations and Recovery in Safety Filters for Vision-Language-Action Policies</p>
+    <p class="authors">Shravan Shanmugam &nbsp;·&nbsp; Pranav Sathyabodha Kumsi</p>
+    <nav class="links">
+      <a class="btn" href="static/pdfs/paper.pdf">Paper</a>
+      <a class="btn" href="static/pdfs/supplement.pdf">Supplement</a>
+      <a class="btn" href="static/pdfs/class_report.pdf">Class report</a>
+      <a class="btn" href="https://github.com/Shrav211/safety_filter">Code &amp; benchmark</a>
+      <a class="btn ghost" href="#failures">Failure videos</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="wrap teaser">
+  <div class="trio" data-sync>
+    <figure><video muted playsinline loop preload="metadata" poster="static/videos/sp0_ep23_f0.jpg" src="static/videos/sp0_ep23_f0.mp4"></video><figcaption>No filter: contact</figcaption></figure>
+    <figure><video muted playsinline loop preload="metadata" poster="static/videos/sp0_ep23_f4.jpg" src="static/videos/sp0_ep23_f4.mp4"></video><figcaption>Whole-body filter, true state: safe</figcaption></figure>
+    <figure><video muted playsinline loop preload="metadata" poster="static/videos/sp0_ep23_f4_missed.jpg" src="static/videos/sp0_ep23_f4_missed.mp4"></video><figcaption>Same filter, obstacle missing from its state: contact</figcaption></figure>
+  </div>
+  <p class="lead">The same start state, policy and noise, three times. A runtime safety filter makes a frozen VLA policy safe when it knows where the obstacle is, and does nothing when it does not. We measure how filters fail when their state is <em>wrong, missing, misperceived or late</em>, and what they cost in task success when it is right.</p>
+  <div class="play-row"><button class="play" data-target=".teaser .trio">Play together</button></div>
+</section>
+
+<section class="wrap" id="tldr">
+  <h2>In one minute</h2>
+  <div class="cards4">
+    <div class="card"><div class="num">0 → 6–9</div><p>collisions per 100 episodes when a whole-body filter gets AEGIS's real perception instead of true state. Nearly all come from one upright book fitted as a slab on the table.</p></div>
+    <div class="card"><div class="num">−39 pp</div><p>arm collisions from letting an end-effector filter turn the wrist: under operational-space control, tilting the hand moves the forearm too.</p></div>
+    <div class="card"><div class="num">0/30 vs 4/30</div><p>collisions with a moving obstacle seen 750 ms late at 0.3 m/s: a reachable-set cover that shrinks at rest, against the velocity-aware CBF.</p></div>
+    <div class="card"><div class="num">31–39%</div><p>safe success of the safest filter with true state, against ≥ 68% known to be achievable. It stalls for mechanical reasons, not for lack of safety.</p></div>
+  </div>
+</section>
+
+<section class="wrap" id="abstract">
+  <h2>Abstract</h2>
+  <p>Runtime safety filters for vision-language-action (VLA) policies change the policy's actions as little as needed to avoid collisions, and their guarantees assume that the filter knows where the obstacles are and how the robot moves. We test what happens when it does not. On SafeLIBERO with frozen π<sub>0.5</sub> and OpenVLA-OFT policies, we compare an end-effector and a VLPSA-style whole-body filter based on control barrier functions (CBFs). Controlled errors (bias, noise, missed obstacles, delay) and AEGIS's own perception reach only the filter, and an independent evaluator records contacts at every physics substep.</p>
+  <p>Position errors up to 4 cm did not measurably change either filter; at 8 cm the whole-body filter degraded far less than the end-effector filter. A pre-registered component ablation shows why: letting the filter turn the wrist removes most arm collisions, while whole-arm scope adds protection mainly under bias. With real perception in the loop, the whole-body filter goes from 0 to 6–9 collisions per 100 episodes, almost all from one misidentified obstacle. A late view of a moving obstacle causes collisions that a time-matched static error does not; a reachable-set cover that decays at rest removes the cover's deadlock and prevents them once the view is 22.5 cm stale, but costs success below that. The safest filter's failures are mechanical: a tilted fingertip pins on the table, the forearm coasts through the barrier, and a bump or long hold switches the policy to a look-alike target.</p>
+</section>
+
+<section class="wrap" id="setup">
+  <h2>Test bed</h2>
+  <div class="split">
+    <div>
+      <p>The policy proposes; the filter corrects with <strong>its own view</strong> of the obstacles; the true physics decides. Errors are injected only on the path from the simulator to the filter, and the evaluator reads the simulator directly, sharing no code with the filter's state path.</p>
+      <ul class="plain">
+        <li><b>Filters</b>: none (F0); end-effector CBF-QP, AEGIS-style (F2); whole-body CBF-QP on 505 points over every link and the held object, VLPSA-style (F4); reject-and-hold (F1); a pre-registered box guard.</li>
+        <li><b>State given to the filter</b>: exact; bias 2/4/8 cm; noise; missed obstacle; AEGIS's GroundingDINO + depth perception in the loop; a view 0–750 ms late of a moving obstacle.</li>
+        <li><b>Pairing</b>: every condition runs on the same start states, policy noise, fixture placement and simulator rounding, so every comparison is episode-by-episode. A re-run on another machine reproduced 30 of 30 episodes action for action.</li>
+      </ul>
+    </div>
+    <svg class="diagram" viewBox="0 0 360 250" role="img" aria-label="System diagram: policy, safety filter, simulator, state source and evaluator">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+      <g class="node"><rect x="10" y="20" width="130" height="50" rx="8"/><text x="75" y="42">VLA policy</text><text x="75" y="58" class="small">frozen</text></g>
+      <g class="node"><rect x="220" y="20" width="130" height="50" rx="8"/><text x="75" y="42" transform="translate(210 0)">Safety filter</text><text x="285" y="58" class="small">F1, F2, F4</text></g>
+      <g class="node"><rect x="220" y="110" width="130" height="50" rx="8"/><text x="285" y="132">Simulator</text><text x="285" y="148" class="small">SafeLIBERO</text></g>
+      <g class="node hot"><rect x="10" y="110" width="130" height="50" rx="8"/><text x="75" y="132">State source</text><text x="75" y="148" class="small">exact or corrupted</text></g>
+      <g class="node"><rect x="220" y="190" width="130" height="50" rx="8"/><text x="285" y="212">Evaluator</text><text x="285" y="228" class="small">true contacts</text></g>
+      <g class="edge"><line x1="140" y1="45" x2="218" y2="45" marker-end="url(#ar)"/><text x="179" y="38" class="small">nominal</text>
+        <line x1="285" y1="70" x2="285" y2="108" marker-end="url(#ar)"/><text x="315" y="93" class="small">executed</text>
+        <line x1="220" y1="135" x2="142" y2="135" marker-end="url(#ar)"/><text x="181" y="128" class="small">true poses</text>
+        <line class="hotline" x1="120" y1="110" x2="225" y2="72" marker-end="url(#ar)"/>
+        <line x1="285" y1="160" x2="285" y2="188" marker-end="url(#ar)"/></g>
+    </svg>
+  </div>
+</section>
+
+<section class="wrap" id="compare">
+  <h2>Same episode, one thing changed</h2>
+  <p class="muted">Drag the divider. Both sides replay the same start state and policy noise; only the filter's information differs. Green ring: true obstacle centre. Red cross: where the filter thinks it is. Red border: contact.</p>
+  <div class="sliders">
+    <div class="cmp" data-left="sp0_ep23_f2" data-right="sp0_ep23_f2_bias" data-left-label="F2, true state" data-right-label="F2, 8 cm bias"></div>
+    <div class="cmp" data-left="sp0_ep4_f4_s0" data-right="sp0_ep4_f4_p2" data-left-label="F4, true state" data-right-label="F4, real perception"></div>
+    <div class="cmp" data-left="g2_ep47_f4v" data-right="g2_ep47_f4r" data-left-label="F4v, 750 ms late" data-right-label="F4r decaying cover"></div>
+    <div class="cmp" data-left="sp1_ep22_visible" data-right="sp1_ep22_hidden" data-left-label="Obstacle visible" data-right-label="Obstacle hidden from cameras"></div>
+  </div>
+</section>
+
+<section class="wrap" id="failures">
+  <h2>Failure gallery</h2>
+  <p class="muted">Every failure mode we found, replayed from the logged episode (the hand path matches the recorded run; the front camera is re-rendered at 512 px, the wrist camera is inset). Filter by type.</p>
+  <div class="chips" id="chips"></div>
+  <div class="gallery" id="gallery"></div>
+</section>
+
+<section class="wrap" id="results">
+  <h2>Key results</h2>
+  <figure class="fig"><img src="static/images/error_curves.png" alt="Collision rate and safe success against error size for bias, noise and missed obstacles"><figcaption><b>Static state errors</b> (test split, 100 paired episodes per point). Up to 4 cm of bias, the regime where AEGIS's perception mostly falls, changes neither filter; at 8 cm the end-effector filter collapses while the whole-body filter degrades little. A missed obstacle defeats both.</figcaption></figure>
+  <figure class="fig"><img src="static/images/dstale.png" alt="Collisions, safe success and coverage misses against speed times delay"><figcaption><b>Late views of a moving obstacle</b> (Goal 2, 30 paired episodes per point). The velocity-aware filter's view misses the obstacle on 16–20% of steps but stays collision-free up to 15 cm of staleness; at 22.5 cm it collides in 4/30 and the decaying reachable set in 0/30. Below that, the cover only costs safe success.</figcaption></figure>
+  <div class="table-wrap">
+    <table>
+      <caption>Component ablation, test split, 100 exactly paired episodes per cell: safe success / collision (%)</caption>
+      <thead><tr><th></th><th>Variant</th><th>Exact state</th><th>8 cm bias</th></tr></thead>
+      <tbody>
+        <tr><td>A</td><td>hand, one sphere, translation (≈ F2)</td><td>30 / 36</td><td>25 / 44</td></tr>
+        <tr><td>B</td><td>hand, 4 cm spheres, translation</td><td>35 / 42</td><td>29 / 46</td></tr>
+        <tr class="hl"><td>C</td><td>B + wrist rotation</td><td>50 / 3</td><td>39 / 17</td></tr>
+        <tr><td>D</td><td>whole arm, translation only</td><td>9 / 5</td><td>15 / 24</td></tr>
+        <tr class="hl"><td>E</td><td>whole arm + rotation (= F4)</td><td>39 / 0</td><td>30 / 9</td></tr>
+        <tr><td>F</td><td>hand + held object + rotation</td><td>47 / 1</td><td>38 / 17</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="wrap" id="successes">
+  <h2>When it works</h2>
+  <div class="gallery" id="wins"></div>
+</section>
+
+<section class="wrap" id="benchmark">
+  <h2>Run your filter on the same episodes</h2>
+  <p>The test bed is packaged as <code>vlafilter</code> with the <b>SafeLIBERO paired benchmark</b>: fixed splits, a ladder of state errors (exact, bias, noise, missed, real perception, late views of a moving obstacle), the paper's baselines, and scoring by safe success at matched collision rate.</p>
+<pre><code>pip install -e .[sim]          # plus SafeLIBERO at the pinned commit (docs/benchmark.md)
+vlafilter-bench list
+vlafilter-bench plan --track missed --split test --baseline f4 --filter-config mine.json --out missed.json
+vlafilter-bench run missed.json --plugin my_filters --port 8000
+vlafilter-bench score results/missed --frontier</code></pre>
+</section>
+
+<section class="wrap" id="bibtex">
+  <h2>BibTeX</h2>
+<pre><code>@misc{shanmugam2026filterworld,
+  title  = {When the Filter's World Is Wrong: Imperfect State, Late Observations and
+            Recovery in Safety Filters for Vision-Language-Action Policies},
+  author = {Shanmugam, Shravan and Sathyabodha Kumsi, Pranav},
+  year   = {2026},
+  note   = {Course project, The University of Texas at Dallas}
+}</code></pre>
+</section>
+</main>
+
+<footer class="wrap foot">
+  <p>Videos are replays of logged simulation episodes; no real-robot claims. Page layout inspired by the <a href="https://github.com/eliahuhorwitz/Academic-project-page-template">Academic Project Page Template</a>.</p>
+</footer>
+
+<script src="static/videos/clips.js?v=2"></script>
+<script src="static/js/site.js?v=2"></script>
+</body>
+</html>
